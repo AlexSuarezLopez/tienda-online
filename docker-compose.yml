@@ -1,0 +1,56 @@
+version: '3.8'  # Corregí el número de versión (antes estaba incompleto)
+
+services:
+  php-app:
+    build: .
+    container_name: tienda_php_app
+    ports:
+      - "${APP_PORT:-8082}:80"   # Usa 8080 por defecto si APP_PORT no está definido
+    env_file: .env
+    volumes:
+      - .:/var/www/html          # Monta toda la raíz del proyecto
+    depends_on:
+      - postgres-db
+    environment:
+      DATABASE_HOST: postgres-db
+      DATABASE_USER: ${POSTGRES_USER}
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
+      DATABASE_NAME: ${POSTGRES_DB}
+      APACHE_DOCUMENT_ROOT: /var/www/html/src
+    networks:
+      - tienda-network
+
+  postgres-db:
+    image: postgres:12-alpine
+    container_name: postgres-db
+    env_file: .env
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"   # ⚠️ Usa 5433 por defecto para evitar conflictos
+    volumes:
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - db_data:/var/lib/postgresql/data
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    networks:
+      - tienda-network
+
+  adminer:
+    image: adminer
+    container_name: tienda_adminer
+    env_file: .env
+    ports:
+      - "8083:8080"
+    depends_on:
+      - postgres-db
+    networks:
+      - tienda-network
+
+volumes:
+  db_data:
+  uploads:
+
+networks:
+  tienda-network:
+    driver: bridge
